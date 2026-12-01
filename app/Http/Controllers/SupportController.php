@@ -17,8 +17,7 @@ class SupportController extends Controller
 {
     public function index(): View
     {
-        $supportEmail = (string) config('spa.support_email');
-        $supportUser = User::query()->where('email', $supportEmail)->first();
+        $supportUser = Auth::user();
 
         if (! session('support_authenticated') || Auth::id() !== $supportUser?->getKey()) {
             return view('support.login');
@@ -41,40 +40,26 @@ class SupportController extends Controller
         return view('support.index', compact('conversations', 'supportUser'));
     }
 
-    public function login(Request $request): RedirectResponse
-    {
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
-        ]);
-        $passwordHash = config('spa.login_password_hash');
 
-        if (
-            ! hash_equals((string) config('spa.login_email'), $credentials['email'])
-            || ! is_string($passwordHash)
-            || ! Hash::check($credentials['password'], $passwordHash)
-        ) {
-            return back()
-                ->withErrors(['email' => 'Email hoặc mật khẩu không chính xác.'])
-                ->onlyInput('email');
-        }
+public function login(Request $request): RedirectResponse
+{
+    $credentials = $request->validate([
+        'email' => ['required', 'email'],
+        'password' => ['required', 'string'],
+    ]);
 
-        $supportUser = User::firstOrCreate(
-            ['email' => config('spa.support_email')],
-            [
-                'name' => 'Hỗ trợ Elys Beauty',
-                'password' => Hash::make(Str::random(64)),
-            ],
-        );
-
-        Auth::logout();
-        $request->session()->invalidate();
-        Auth::login($supportUser);
-        $request->session()->regenerate();
-        $request->session()->put('support_authenticated', true);
-
-        return redirect()->route('support.index');
+    if (! Auth::attempt($credentials)) {
+        return back()
+            ->withErrors(['email' => 'Email hoặc mật khẩu không chính xác.'])
+            ->onlyInput('email');
     }
+
+    $request->session()->regenerate();
+    $request->session()->put('support_authenticated', true);
+
+    return redirect()->route('support.index');
+}
+
 
     public function logout(Request $request): RedirectResponse
     {

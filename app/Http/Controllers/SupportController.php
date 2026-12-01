@@ -15,30 +15,30 @@ use Illuminate\View\View;
 
 class SupportController extends Controller
 {
-    public function index(): View
-    {
-        $supportUser = Auth::user();
 
-        if (! session('support_authenticated') || Auth::id() !== $supportUser?->getKey()) {
-            return view('support.login');
-        }
+public function index(): View
+{
+    $supportUser = $this->authenticatedSupportUser();
 
-        $conversations = $supportUser->chatifyConversations()
-            ->where('type', Conversation::TYPE_DIRECT)
-            ->whereHas('participants', fn ($query) => $query
-                ->where('user_id', $supportUser->getKey())
-                ->whereNull('hidden_at'))
-            ->with([
-                'participants.user',
-                'messages' => fn ($query) => $query->latest()->limit(1),
-            ])
-            ->get()
-            ->sortByDesc(fn (Conversation $conversation) => $conversation->messages->first()?->created_at
-                ?? $conversation->updated_at)
-            ->values();
+    $conversations = $supportUser->chatifyConversations()
+        ->where('type', Conversation::TYPE_DIRECT)
+        ->whereHas('participants', fn ($query) => $query
+            ->where('user_id', $supportUser->getKey())
+            ->whereNull('hidden_at'))
+        ->with([
+            'participants.user',
+            'messages' => fn ($query) => $query->latest()->limit(1),
+        ])
+        ->get()
+        ->sortByDesc(fn (Conversation $conversation) =>
+            $conversation->messages->first()?->created_at
+            ?? $conversation->updated_at
+        )
+        ->values();
 
-        return view('support.index', compact('conversations', 'supportUser'));
-    }
+    return view('support.index', compact('conversations', 'supportUser'));
+}
+
 
 
 public function login(Request $request): RedirectResponse
@@ -48,13 +48,16 @@ public function login(Request $request): RedirectResponse
         'password' => ['required', 'string'],
     ]);
 
-    if (! Auth::attempt($credentials)) {
+    if (!Auth::attempt($credentials)) {
         return back()
-            ->withErrors(['email' => 'Email hoặc mật khẩu không chính xác.'])
+            ->withErrors([
+                'email' => 'Email hoặc mật khẩu không chính xác.'
+            ])
             ->onlyInput('email');
     }
 
     $request->session()->regenerate();
+
     $request->session()->put('support_authenticated', true);
 
     return redirect()->route('support.index');
@@ -167,18 +170,17 @@ public function login(Request $request): RedirectResponse
     }
 
     private function authenticatedSupportUser(): User
-    {
-        $supportUser = Auth::user();
+{
+    $supportUser = Auth::user();
 
-        abort_unless(
-            session('support_authenticated')
-                && $supportUser instanceof User
-                && $supportUser->email === config('spa.support_email'),
-            403,
-        );
+    abort_unless(
+        session('support_authenticated')
+            && $supportUser instanceof User,
+        403,
+    );
 
-        return $supportUser;
-    }
+    return $supportUser;
+}
 
     private function ensureSupportConversation(Conversation $conversation, User $supportUser): void
     {

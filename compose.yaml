@@ -1,0 +1,26 @@
+name: spa
+
+services:
+  spa-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: spa-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    expose:
+      - "9000"
+    volumes:
+      - ./.env:/var/www/html/.env
+      - spa_storage:/var/www/html/storage
+    networks:
+      - proxy_net
+
+volumes:
+  spa_storage:
+
+networks:
+  proxy_net:
+    external: true

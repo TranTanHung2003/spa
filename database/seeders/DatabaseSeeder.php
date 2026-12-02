@@ -15,31 +15,34 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
 
-        User::updateOrCreate(
-            ['email' => 'spa@noh.com'],
-            [
-                'name' => 'Elys Beauty',
-                'password' => 'NOH.dng@23',
-                'role' => User::ROLE_APPOINTMENT_CREATOR,
-            ],
-        );
-
-        $fullAccessUser = User::firstOrNew(['email' => 'spm@noh.com']);
-        $fullAccessUser->name = $fullAccessUser->name ?: 'SPM';
-        $fullAccessUser->role = User::ROLE_ADMIN;
-        if (! $fullAccessUser->exists) {
-            $fullAccessUser->password = 'NOH.NOH';
+        // Tài khoản tạo lịch hẹn: chỉ đặt mật khẩu khi chưa tồn tại
+        $creator = User::firstOrNew(['email' => 'spa@noh.com']);
+        $creator->name = $creator->name ?: 'Elys Beauty';
+        $creator->role = User::ROLE_APPOINTMENT_CREATOR;
+        if (! $creator->exists) {
+            $creator->password = env('SEED_SPA_PASSWORD', 'doi-ngay-sau-khi-dang-nhap');
         }
-        $fullAccessUser->save();
+        $creator->save();
 
-        User::updateOrCreate(
-            ['email' => 'test@example.com'],
-            [
-                'name' => 'Test User',
-                'password' => 'password',
-            ],
-        );
+        // Tài khoản admin: chỉ đặt mật khẩu khi chưa tồn tại
+        $admin = User::firstOrNew(['email' => 'spm@noh.com']);
+        $admin->name = $admin->name ?: 'SPM';
+        $admin->role = User::ROLE_ADMIN;
+        if (! $admin->exists) {
+            $admin->password = env('SEED_SPM_PASSWORD', 'doi-ngay-sau-khi-dang-nhap');
+        }
+        $admin->save();
+
+        // Tài khoản test: không tạo trên production
+        if (! app()->isProduction()) {
+            User::updateOrCreate(
+                ['email' => 'test@example.com'],
+                [
+                    'name' => 'Test User',
+                    'password' => 'password',
+                ]
+            );
+        }
     }
 }

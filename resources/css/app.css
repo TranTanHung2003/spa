@@ -6,7 +6,7 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Inter', 'Segoe UI', sans-serif;
+    --font-sans: Arial, Helvetica, sans-serif;
 }
 
 :root {
@@ -50,16 +50,16 @@ button { cursor: pointer; }
 .nav-link:hover { background: #faf9fb; color: #51445f; }
 .nav-link.active { background: #fbf4df; color: #8c6915; font-weight: 650; }
 .nav-link .nav-indicator[hidden] { display: none; }
+.appointment-creator #customers-nav,
+.appointment-creator #services-nav,
+.appointment-creator #staff-nav,
+.appointment-creator #new-customer,
+.appointment-creator #customer-modal,
+.appointment-creator .management-form { display: none !important; }
 .nav-icon { width: 17px; color: #92909b; font-size: 17px; line-height: 1; text-align: center; }
 .nav-link.active .nav-icon { color: #a77c13; }
 .nav-indicator { position: absolute; right: 0; width: 3px; height: 21px; border-radius: 3px 0 0 3px; background: #b68b22; }
 .sidebar-bottom { margin-top: auto; }
-.help-card { position: relative; margin: 0 2px 16px; padding: 18px 13px 15px; border: 1px solid #f1e8c9; border-radius: 11px; background: linear-gradient(140deg, #fffdf6, #fbf6e8); }
-.help-sparkle { display: grid; width: 26px; height: 26px; place-items: center; margin-bottom: 12px; border-radius: 8px; color: #a77c13; background: #f8edc9; font-size: 16px; }
-.help-card strong { display: block; font-size: 11px; }
-.help-card p { margin: 5px 0 12px; color: #898591; font-size: 10px; line-height: 1.5; }
-.help-card a { color: #947015; font-size: 10px; font-weight: 650; text-decoration: none; }
-.help-card a span { margin-left: 3px; }
 .profile-button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 5px 3px; border: 0; border-top: 1px solid #f0eff1; background: transparent; text-align: left; }
 .sidebar-bottom > form { margin: 0; }
 .avatar { display: grid; flex: 0 0 auto; place-items: center; border-radius: 50%; color: #754d50; background: #f4d8d1; font-size: 10px; font-weight: 700; }
@@ -262,7 +262,7 @@ h1 { margin: 0; color: #292831; font-family: Georgia, 'Times New Roman', serif; 
         .management-form .management-checkbox { align-self: center; }
     }
     .brand { margin: 0 0 39px; }
-    .brand-copy, .sidebar-label, .nav-link > span:not(.nav-icon), .help-card, .profile-copy, .profile-more { display: none; }
+    .brand-copy, .sidebar-label, .nav-link > span:not(.nav-icon), .profile-copy, .profile-more { display: none; }
     .main-nav { width: 100%; }
     .nav-link { justify-content: center; padding: 0; }
     .nav-link.active::after { position: absolute; right: -7px; width: 3px; height: 19px; border-radius: 3px 0 0 3px; background: #b68b22; content: ''; }
@@ -307,4 +307,17 @@ h1 { margin: 0; color: #292831; font-family: Georgia, 'Times New Roman', serif; 
     .customer-service-time { min-width: 0; }
     .management-form { grid-template-columns: 1fr; }
     .management-form .primary-button, .management-form .cancel-button { width: 100%; }
+    /* GLOBAL FONT */
+*,
+*::before,
+*::after {
+    font-family: Arial, Helvetica, sans-serif !important;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: Arial, Helvetica, sans-serif !important;
+}
 }

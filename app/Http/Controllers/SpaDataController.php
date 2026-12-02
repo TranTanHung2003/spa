@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\StaffMember;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ class SpaDataController extends Controller
 
     public function importLocalData(Request $request): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $data = $request->validate([
             'customers' => ['present', 'array', 'max:5000'],
             'customers.*.id' => ['required', 'string', 'max:80'],
@@ -112,11 +114,14 @@ class SpaDataController extends Controller
 
     public function updateAppointment(Request $request, Appointment $appointment): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
+
         return $this->saveAppointment($request, $appointment);
     }
 
-    public function destroyAppointment(Appointment $appointment): JsonResponse
+    public function destroyAppointment(Request $request, Appointment $appointment): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $appointment->delete();
 
         return response()->json(['success' => true]);
@@ -124,6 +129,7 @@ class SpaDataController extends Controller
 
     public function storeCustomer(Request $request): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $data = $this->validateCustomer($request);
         $customer = Customer::create(['id' => $data['id'] ?? (string) str()->uuid(), ...$this->customerAttributes($data)]);
 
@@ -132,6 +138,7 @@ class SpaDataController extends Controller
 
     public function updateCustomer(Request $request, Customer $customer): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $data = $this->validateCustomer($request, $customer);
         $customer->update($this->customerAttributes($data));
         Appointment::where('customer_id', $customer->id)->update([
@@ -146,6 +153,7 @@ class SpaDataController extends Controller
 
     public function storeService(Request $request): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $service = Service::create($this->validateService($request));
 
         return response()->json($this->serviceData($service), 201);
@@ -153,6 +161,7 @@ class SpaDataController extends Controller
 
     public function updateService(Request $request, Service $service): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $service->update($this->validateService($request, $service));
         Appointment::where('service_id', $service->id)->update(['service_name' => $service->name]);
 
@@ -161,6 +170,7 @@ class SpaDataController extends Controller
 
     public function storeStaff(Request $request): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $staff = StaffMember::create($this->validateStaff($request));
 
         return response()->json($this->staffData($staff), 201);
@@ -168,6 +178,7 @@ class SpaDataController extends Controller
 
     public function updateStaff(Request $request, StaffMember $staff): JsonResponse
     {
+        $this->authorizeSpaDataManagement($request);
         $staff->update($this->validateStaff($request, $staff));
         Appointment::where('staff_member_id', $staff->id)->update([
             'staff_name' => $staff->name,
@@ -253,6 +264,17 @@ class SpaDataController extends Controller
 
             return response()->json($this->appointmentData($appointment->fresh()), $created ? 201 : 200);
         });
+    }
+
+    private function authorizeSpaDataManagement(Request $request): void
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $user instanceof User && $user->canManageSpaData(),
+            403,
+            'Tài khoản này chỉ có quyền tạo lịch hẹn.',
+        );
     }
 
     private function resolveCustomer(string $name, string $folio, ?string $checkIn, ?string $checkOut, ?string $customerId = null): ?Customer

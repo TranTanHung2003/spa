@@ -3,6 +3,7 @@ import './bootstrap';
 const storageKey = 'elys-beauty-spa-appointments-v1';
 const legacyStorageKey = 'annhien-spa-appointments-v1';
 const customerStorageKey = 'elys-beauty-spa-customers-v1';
+const canManageSpaData = document.querySelector('meta[name="can-manage-spa-data"]').content === '1';
 const openingHour = 8;
 const closingHour = 20;
 const slotMinutes = 30;
@@ -108,7 +109,7 @@ function readLegacyArray(key) {
 async function loadSharedData() {
     const legacyAppointmentData = localStorage.getItem(storageKey) ?? localStorage.getItem(legacyStorageKey);
     const legacyCustomerData = localStorage.getItem(customerStorageKey);
-    if (legacyAppointmentData || legacyCustomerData) {
+    if (canManageSpaData && (legacyAppointmentData || legacyCustomerData)) {
         const legacyAppointments = legacyAppointmentData
             ? readLegacyArray(localStorage.getItem(storageKey) ? storageKey : legacyStorageKey)
             : [];
@@ -580,7 +581,8 @@ function renderCustomers() {
         const editButton = createElement('button', 'customer-edit-button', 'Sửa thông tin');
         editButton.type = 'button';
         editButton.addEventListener('click', () => openCustomerModal(customer));
-        heading.append(title, editButton);
+        heading.append(title);
+        if (canManageSpaData) heading.append(editButton);
 
         const dates = createElement('div', 'customer-dates');
         dates.append(
@@ -622,21 +624,23 @@ function renderManagementTables() {
             createElement('td', '', `${service.durationMinutes} phút`),
             createElement('td', '', service.isActive ? 'Đang hoạt động' : 'Đã ẩn'),
         );
-        const actions = createElement('td', 'management-actions');
-        const edit = createElement('button', 'customer-edit-button', 'Sửa');
-        edit.type = 'button';
-        edit.addEventListener('click', () => editService(service));
-        const toggle = createElement('button', 'customer-edit-button', service.isActive ? 'Ẩn' : 'Kích hoạt');
-        toggle.type = 'button';
-        toggle.addEventListener('click', async () => {
-            try {
-                await saveService({ ...service, isActive: !service.isActive });
-            } catch (error) {
-                document.querySelector('#service-error').textContent = error.message;
-            }
-        });
-        actions.append(edit, toggle);
-        row.append(actions);
+        if (canManageSpaData) {
+            const actions = createElement('td', 'management-actions');
+            const edit = createElement('button', 'customer-edit-button', 'Sửa');
+            edit.type = 'button';
+            edit.addEventListener('click', () => editService(service));
+            const toggle = createElement('button', 'customer-edit-button', service.isActive ? 'Ẩn' : 'Kích hoạt');
+            toggle.type = 'button';
+            toggle.addEventListener('click', async () => {
+                try {
+                    await saveService({ ...service, isActive: !service.isActive });
+                } catch (error) {
+                    document.querySelector('#service-error').textContent = error.message;
+                }
+            });
+            actions.append(edit, toggle);
+            row.append(actions);
+        }
         serviceRows.append(row);
     });
 
@@ -649,21 +653,23 @@ function renderManagementTables() {
         swatch.style.backgroundColor = staff.color;
         name.append(swatch, document.createTextNode(staff.name));
         row.append(name, createElement('td', '', staff.color), createElement('td', '', staff.isActive ? 'Đang hoạt động' : 'Đã ẩn'));
-        const actions = createElement('td', 'management-actions');
-        const edit = createElement('button', 'customer-edit-button', 'Sửa');
-        edit.type = 'button';
-        edit.addEventListener('click', () => editStaff(staff));
-        const toggle = createElement('button', 'customer-edit-button', staff.isActive ? 'Ẩn' : 'Kích hoạt');
-        toggle.type = 'button';
-        toggle.addEventListener('click', async () => {
-            try {
-                await saveStaff({ ...staff, isActive: !staff.isActive });
-            } catch (error) {
-                document.querySelector('#staff-error').textContent = error.message;
-            }
-        });
-        actions.append(edit, toggle);
-        row.append(actions);
+        if (canManageSpaData) {
+            const actions = createElement('td', 'management-actions');
+            const edit = createElement('button', 'customer-edit-button', 'Sửa');
+            edit.type = 'button';
+            edit.addEventListener('click', () => editStaff(staff));
+            const toggle = createElement('button', 'customer-edit-button', staff.isActive ? 'Ẩn' : 'Kích hoạt');
+            toggle.type = 'button';
+            toggle.addEventListener('click', async () => {
+                try {
+                    await saveStaff({ ...staff, isActive: !staff.isActive });
+                } catch (error) {
+                    document.querySelector('#staff-error').textContent = error.message;
+                }
+            });
+            actions.append(edit, toggle);
+            row.append(actions);
+        }
         staffRows.append(row);
     });
 }
@@ -675,7 +681,7 @@ function showPage(page) {
         services: { element: servicesPage, title: 'Dịch vụ' },
         staff: { element: staffPage, title: 'Nhân viên' },
     };
-    const currentPage = pages[page] ? page : 'appointments';
+    const currentPage = pages[page] && (canManageSpaData || page === 'appointments') ? page : 'appointments';
     const activePage = pages[currentPage];
     Object.entries(pages).forEach(([name, item]) => {
         item.element.hidden = name !== currentPage;
@@ -885,11 +891,19 @@ function populateTimeOptions() {
 
 function openModal(appointment = {}) {
     editingId = appointment.id ?? null;
+    const readOnly = Boolean(editingId && !canManageSpaData);
     form.reset();
     formError.textContent = '';
-    document.querySelector('#modal-title').textContent = editingId ? 'Chi tiết lịch hẹn' : 'Tạo lịch hẹn';
-    form.querySelector('button[type="submit"]').innerHTML = `<span class="plus-icon">${editingId ? '✓' : '＋'}</span> ${editingId ? 'Cập nhật lịch' : 'Lưu lịch hẹn'}`;
-    deleteButton.hidden = !editingId;
+    document.querySelector('#modal-title').textContent = editingId
+        ? (readOnly ? 'Chi tiết lịch hẹn' : 'Cập nhật lịch hẹn')
+        : 'Tạo lịch hẹn';
+    const submitButton = form.querySelector('button[type="submit"]');
+    submitButton.innerHTML = `<span class="plus-icon">${editingId ? '✓' : '＋'}</span> ${editingId ? 'Cập nhật lịch' : 'Lưu lịch hẹn'}`;
+    submitButton.hidden = readOnly;
+    form.querySelectorAll('input, select').forEach((field) => {
+        field.disabled = readOnly;
+    });
+    deleteButton.hidden = !editingId || readOnly;
     dateInput.value = appointment.date ?? localDateKey(displayedWeek);
     startSelect.value = appointment.start ?? '09:00';
     endSelect.value = appointment.end ?? timeFromMinutes(Math.min(minutesFromTime(startSelect.value) + 60, closingHour * 60));
@@ -935,6 +949,7 @@ function hasCapacity(candidate) {
 
 async function onFormSubmit(event) {
     event.preventDefault();
+    if (editingId && !canManageSpaData) return;
     formError.textContent = '';
     const start = startSelect.value;
     const end = endSelect.value;
@@ -983,6 +998,14 @@ async function onFormSubmit(event) {
 
 populateTimeOptions();
 reportDate.value = localDateKey(new Date());
+if (!canManageSpaData) {
+    ['customers-nav', 'services-nav', 'staff-nav', 'new-customer'].forEach((id) => {
+        document.querySelector(`#${id}`).hidden = true;
+    });
+    document.querySelectorAll('.management-form').forEach((formElement) => {
+        formElement.hidden = true;
+    });
+}
 
 document.querySelector('#new-appointment').addEventListener('click', () => openModal({
     date: localDateKey(new Date()),
@@ -1057,7 +1080,7 @@ startSelect.addEventListener('change', () => {
     }
 });
 deleteButton.addEventListener('click', () => {
-    if (!editingId) return;
+    if (!editingId || !canManageSpaData) return;
     apiRequest(`/api/appointments/${editingId}`, 'DELETE')
         .then(async () => {
             await refreshSharedData();

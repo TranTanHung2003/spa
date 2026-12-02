@@ -5,10 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#fffdf5">
     <meta name="csrf-token" content="{{ $csrfToken }}">
+    <meta name="can-manage-spa-data" content="{{ auth()->user()->canManageSpaData() ? '1' : '0' }}">
     <title>Lịch hẹn · Elys Beauty &amp; Spa</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body>
+<body class="{{ auth()->user()->canManageSpaData() ? '' : 'appointment-creator' }}">
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="/" aria-label="Elys Beauty & Spa - Trang chủ">
@@ -27,17 +28,11 @@
             </nav>
 
             <div class="sidebar-bottom">
-                <div class="help-card">
-                    <span class="help-sparkle">✳</span>
-                    <strong>Cần hỗ trợ?</strong>
-                    <p>Chúng tôi luôn sẵn sàng giúp bạn.</p>
-                    <a href="{{ route('spa.support-chat') }}">Chat với hỗ trợ <span>↗</span></a>
-                </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button class="profile-button" type="submit">
-                        <span class="avatar avatar-owner">E</span>
-                        <span class="profile-copy"><strong>Elys Beauty</strong><small>Đăng xuất</small></span>
+                        <span class="avatar avatar-owner">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
+                        <span class="profile-copy"><strong>{{ auth()->user()->name }}</strong><small>Đăng xuất</small></span>
                         <span class="profile-more">↗</span>
                     </button>
                 </form>

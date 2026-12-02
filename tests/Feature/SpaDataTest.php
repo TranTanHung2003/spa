@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\StaffMember;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -20,7 +21,7 @@ class SpaDataTest extends TestCase
 
     public function test_services_staff_customers_and_appointments_are_saved_in_database(): void
     {
-        $this->withSession(['spa_authenticated' => true]);
+        $this->actingAs(User::factory()->create());
         $service = $this->createService();
         $staff = StaffMember::firstOrFail();
 
@@ -61,7 +62,7 @@ class SpaDataTest extends TestCase
 
     public function test_service_and_staff_changes_are_reflected_in_existing_appointment_snapshots(): void
     {
-        $this->withSession(['spa_authenticated' => true]);
+        $this->actingAs(User::factory()->create());
         $service = $this->createService();
         $staff = StaffMember::firstOrFail();
 
@@ -93,7 +94,7 @@ class SpaDataTest extends TestCase
 
     public function test_legacy_browser_data_import_maps_existing_staff_and_services(): void
     {
-        $this->withSession(['spa_authenticated' => true]);
+        $this->actingAs(User::factory()->create());
         $this->postJson('/api/import-local', [
             'customers' => [[
                 'id' => 'legacy-customer-1',
@@ -126,7 +127,7 @@ class SpaDataTest extends TestCase
 
     public function test_database_rejects_overlapping_appointments_for_the_same_staff(): void
     {
-        $this->withSession(['spa_authenticated' => true]);
+        $this->actingAs(User::factory()->create());
         $service = $this->createService();
         $staff = StaffMember::firstOrFail();
         $appointment = [
@@ -145,7 +146,7 @@ class SpaDataTest extends TestCase
 
     public function test_service_and_staff_management_create_database_records(): void
     {
-        $this->withSession(['spa_authenticated' => true]);
+        $this->actingAs(User::factory()->create());
         $this->postJson('/api/services', [
             'name' => 'Chăm sóc chuyên sâu',
             'duration_minutes' => 90,
@@ -160,6 +161,60 @@ class SpaDataTest extends TestCase
 
         $this->assertDatabaseHas('services', ['name' => 'Chăm sóc chuyên sâu']);
         $this->assertDatabaseHas('staff_members', ['name' => 'Nhân viên mới', 'color' => '#123456']);
+    }
+
+    public function test_appointment_creator_can_create_but_cannot_edit_or_delete_spa_data(): void
+    {
+        $appointmentCreator = User::factory()->create([
+            'email' => 'spa@noh.com',
+            'role' => User::ROLE_APPOINTMENT_CREATOR,
+        ]);
+        $admin = User::factory()->create();
+        $service = $this->createService();
+        $staff = StaffMember::firstOrFail();
+        $appointmentData = [
+            'service' => (string) $service->id,
+            'staff' => (string) $staff->id,
+            'date' => '2026-11-17',
+            'start' => '10:00',
+            'end' => '11:00',
+        ];
+
+        $this->actingAs($appointmentCreator)
+            ->postJson('/api/appointments', $appointmentData)
+            ->assertCreated();
+
+        $appointment = Appointment::firstOrFail();
+        $this->putJson("/api/appointments/{$appointment->id}", [
+            ...$appointmentData,
+            'start' => '11:00',
+            'end' => '12:00',
+        ])->assertForbidden();
+        $this->deleteJson("/api/appointments/{$appointment->id}")->assertForbidden();
+        $this->postJson('/api/services', [
+            'name' => 'Dịch vụ không được phép',
+            'duration_minutes' => 60,
+            'is_active' => true,
+        ])->assertForbidden();
+        $this->postJson('/api/import-local', [
+            'appointments' => [],
+            'customers' => [],
+        ])->assertForbidden();
+
+        $this->assertDatabaseHas('appointments', [
+            'id' => $appointment->id,
+        ]);
+        $this->assertSame('10:00', substr($appointment->fresh()->start_time, 0, 5));
+        $this->assertDatabaseMissing('services', ['name' => 'Dịch vụ không được phép']);
+
+        $this->actingAs($admin)
+            ->putJson("/api/appointments/{$appointment->id}", [
+                ...$appointmentData,
+                'start' => '11:00',
+                'end' => '12:00',
+            ])
+            ->assertOk();
+        $this->deleteJson("/api/appointments/{$appointment->id}")->assertOk();
     }
 
     private function createService(): Service
